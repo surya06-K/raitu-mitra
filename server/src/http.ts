@@ -7,6 +7,7 @@ import { clientOrigins } from './config.js';
 import { AppError } from './errors.js';
 import { publicRouter } from './routes/public.js';
 import { runsRouter } from './routes/runs.js';
+import { clip } from './types.js';
 
 const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
   let error: AppError;
@@ -28,7 +29,12 @@ export function createApp() {
   app.set('trust proxy', 1);
   app.use(helmet());
   app.use(cors({ origin: clientOrigins() }));
-  app.use(express.json({ limit: '3mb' }));
+  app.use(
+    express.json({
+      limit: '3mb',
+      reviver: (_key, v) => (typeof v === 'string' ? clip(v, v.length) : v),
+    }),
+  );
   app.use(publicRouter());
   app.use('/runs', runsRouter());
   app.use(() => {

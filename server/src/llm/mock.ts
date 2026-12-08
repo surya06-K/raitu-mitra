@@ -1,4 +1,5 @@
 // Deterministic, input-sensitive stand-in for Gemini (MOCK_LLM=1).
+import { clip } from '../types.js';
 import { fallbackPlan, fallbackReplan, fallbackReport } from './fallback.js';
 import type { Llm, Understanding } from './types.js';
 
@@ -35,7 +36,7 @@ function understanding(crop: string, disease: string, confidence: number, text: 
   return {
     crop: crop as Understanding['crop'],
     disease,
-    symptoms: text ? [text.slice(0, 120)] : known ? ['curled small leaves'] : [],
+    symptoms: text ? [clip(text, 120)] : known ? ['curled small leaves'] : [],
     confidence,
     severity: SEVERE.includes(disease) ? 'high' : 'medium',
     question: known ? null : QUESTION,

@@ -1,6 +1,7 @@
 // Tool registry. Risk is defined here and nowhere else.
 import { z } from 'zod';
 import type { Db } from '../db.js';
+import { ToolError } from '../errors.js';
 import type { Step, ToolName, Understood, User } from '../types.js';
 
 export type ToolContext = { db: Db; runId: string; stepId: string; userId: string };
@@ -78,7 +79,7 @@ const sprayWindow: Tool = {
     return d ? { district: understood.district, lat: Number(d.lat), lon: Number(d.lon) } : null;
   },
   async execute({ lat, lon }) {
-    if (process.env.SIMULATE_WEATHER_FAIL === '1') throw new Error('Simulated weather service failure');
+    if (process.env.SIMULATE_WEATHER_FAIL === '1') throw new ToolError('Simulated weather service failure');
     const url = new URL('https://api.open-meteo.com/v1/forecast');
     url.search = new URLSearchParams({
       latitude: String(lat), longitude: String(lon),
@@ -86,14 +87,14 @@ const sprayWindow: Tool = {
       forecast_days: '3', timeformat: 'unixtime',
     }).toString();
     const res = await fetch(url, { signal: AbortSignal.timeout(6000) });
-    if (!res.ok) throw new Error(`Weather service returned HTTP ${res.status}`);
+    if (!res.ok) throw new ToolError(`Weather service returned HTTP ${res.status}`);
     const { hourly } = forecastSchema.parse(await res.json());
 
     const now = Date.now();
     const hours = hourly.time
       .map((t, i) => ({ at: t * 1000, rain: hourly.precipitation_probability[i], wind: hourly.wind_speed_10m[i] }))
       .filter((h) => h.at >= now && h.at < now + 48 * 3600_000);
-    if (!hours.length) throw new Error('Weather service returned no forecast hours');
+    if (!hours.length) throw new ToolError('Weather service returned no forecast hours');
 
     // Best window: first 3 consecutive daytime hours (6am-6pm IST) with little rain and wind.
     const ok = (h: (typeof hours)[number]) =>
@@ -160,15 +161,18 @@ const notifyOfficer: Tool = {
     return { summary, farmerPhone: user.phone };
   },
   async execute({ summary, farmerPhone }, { db, runId, stepId, userId }) {
-    // Second line of defence: the row is only inserted for an approved step.
+    // Second line of defence: only for an approved step of a run that is still running.
+    // 'for share' makes a concurrent cancel wait, or makes this insert see it.
     await db.query(
       `insert into escalations (run_id, step_id, user_id, summary, farmer_phone)
-       select $1::uuid, id, $3::uuid, $4::text, $5::text from run_steps where id = $2 and approved_at is not null
+       select r.id, s.id, $3::uuid, $4::text, $5::text from run_steps s join runs r on r.id = s.run_id
+       where s.id = $2 and r.id = $1 and s.approved_at is not null and r.status = 'running'
+       for share of r
        on conflict (step_id) do nothing`,
       [runId, stepId, userId, summary, farmerPhone],
     );
     const [row] = await db.query('select id from escalations where step_id = $1', [stepId]);
-    if (!row) throw new Error('Escalation was not approved');
+    if (!row) throw new ToolError('Escalation was not approved or the run was stopped');
     return { escalationId: row.id, status: 'sent' };
   },
   fallback: { status: 'not_sent' },

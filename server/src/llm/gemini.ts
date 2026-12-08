@@ -32,6 +32,9 @@ async function generate<T>(schema: z.ZodType<T>, parts: Part[]): Promise<T> {
     } catch (e) {
       lastError = e;
       console.warn(`gemini attempt ${attempt} failed:`, e instanceof Error ? e.message.slice(0, 200) : 'unknown');
+      // A bad request or key will not fix itself; do not pay or wait twice.
+      const status = (e as { status?: number }).status;
+      if (status && status >= 400 && status < 500 && status !== 408 && status !== 429) break;
     }
   }
   throw lastError;

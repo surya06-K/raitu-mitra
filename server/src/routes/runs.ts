@@ -6,8 +6,8 @@ import { AppError } from '../errors.js';
 import { getLlm } from '../llm/index.js';
 import type { Understanding } from '../llm/types.js';
 import { advanceRun, cancelRun, decideStep, planRun, skipSteps } from '../runs/orchestrator.js';
-import { addTrace, assertRunQuota, createRun, listRuns, loadRun, ownedRun } from '../runs/store.js';
-import { CROPS, type DiseasePair, type Understood, type User } from '../types.js';
+import { addTrace, fillRun, listRuns, loadRun, ownedRun, releaseRun, reserveRun } from '../runs/store.js';
+import { clip, CROPS, type DiseasePair, type Understood, type User } from '../types.js';
 
 const acres = z.number().positive().max(100);
 const createBody = z
@@ -53,12 +53,12 @@ function toUnderstood(ai: Understanding, allowed: DiseasePair[], district: strin
   return {
     crop: ai.crop,
     disease,
-    symptoms: ai.symptoms.slice(0, 20).map((s) => s.slice(0, 300)),
+    symptoms: ai.symptoms.slice(0, 20).map((s) => clip(s, 300)),
     confidence,
     severity: ai.severity,
     needsClarification,
     question: needsClarification
-      ? ai.question?.slice(0, 500) ||
+      ? clip(ai.question ?? '', 500) ||
         'పంట పేరు, లక్షణాలు నిర్ధారించండి. / Please confirm the crop and describe the symptoms, or send a clearer photo.'
       : null,
     district,
@@ -74,21 +74,22 @@ export function runsRouter() {
     const body = createBody.parse(req.body);
     const db = await getDb();
     await assertDistrict(db, body.district);
-    await assertRunQuota(db, me(res).id);
     const allowed = await diseasePairs(db);
     const [, mimeType, data] = body.image?.match(/^data:([^;]+);base64,(.+)$/) ?? [];
 
+    const id = await reserveRun(db, me(res).id);
     const started = Date.now();
     let ai: Understanding;
     try {
       ai = await getLlm().understand({ text: body.text, image: data ? { mimeType, data } : undefined, allowed });
     } catch (e) {
+      // A farmer should not lose quota to an AI outage.
+      await releaseRun(db, id);
       console.error('understand failed:', e instanceof Error ? e.message.slice(0, 200) : 'unknown');
       throw new AppError('AI_UNAVAILABLE', 'The AI service is unavailable right now. Please try again.');
     }
     const understood = toUnderstood(ai, allowed, body.district, body.acres);
-    const id = await createRun(db, {
-      userId: me(res).id,
+    await fillRun(db, id, {
       status: understood.needsClarification ? 'needs_clarification' : 'understood',
       inputText: body.text,
       hadImage: !!body.image,
@@ -174,10 +175,10 @@ export function runsRouter() {
   router.post('/:id/rerun', async (req, res) => {
     const db = await getDb();
     const row = await ownedRun(db, param(req, 'id'), me(res).id);
-    await assertRunQuota(db, me(res).id);
     const understood: Understood = { ...row.understood, needsClarification: false, question: null };
-    const id = await createRun(db, {
-      userId: me(res).id, status: 'understood', inputText: row.input_text, hadImage: row.had_image, understood,
+    const id = await reserveRun(db, me(res).id);
+    await fillRun(db, id, {
+      status: 'understood', inputText: row.input_text, hadImage: row.had_image, understood,
     });
     await addTrace(db, id, 'understand', { message: 'Copied from an earlier diagnosis', output: understood });
     res.status(201).json({ run: await loadRun(db, id, me(res).id) });

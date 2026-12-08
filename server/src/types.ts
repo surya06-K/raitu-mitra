@@ -1,4 +1,7 @@
 // Mirrors shared/contract.md.
+/** Truncate without leaving half an emoji (or NUL), which Postgres jsonb rejects. */
+export const clip = (s: string, max: number) => s.slice(0, max).replace(/\0|\p{Surrogate}/gu, '');
+
 export const CROPS = ['paddy', 'cotton', 'chilli', 'tomato', 'groundnut', 'unknown'] as const;
 export const TOOL_NAMES = ['lookup_treatment', 'get_spray_window', 'calculate_dosage', 'notify_agri_officer'] as const;
 export type ToolName = (typeof TOOL_NAMES)[number];

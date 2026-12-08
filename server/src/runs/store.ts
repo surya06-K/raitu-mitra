@@ -13,6 +13,8 @@ export function toStep(r: any): Step {
   };
 }
 
+export const MAX_RUNS_PER_HOUR = 20;
+
 /** Raw run row; 404 for missing runs and for other users' runs. */
 export async function ownedRun(db: Db, runId: string, userId: string) {
   const [row] = await db.query('select * from runs where id = $1 and user_id = $2', [runId, userId]);
@@ -42,30 +44,43 @@ export async function addTrace(db: Db, runId: string, type: TraceType, payload: 
   ]);
 }
 
-export async function createRun(
-  db: Db,
-  run: { userId: string; status: string; inputText: string; hadImage: boolean; understood: Understood },
-): Promise<string> {
+/**
+ * Takes a quota slot BEFORE any AI call: insert first, then count (own row included), so parallel
+ * requests cannot all pass. The row stays hidden from the list until fillRun gives it a diagnosis.
+ */
+export async function reserveRun(db: Db, userId: string): Promise<string> {
   const [row] = await db.query(
-    `insert into runs (user_id, status, input_text, had_image, understood)
-     values ($1, $2, $3, $4, $5::jsonb) returning id`,
-    [run.userId, run.status, run.inputText, run.hadImage, JSON.stringify(run.understood)],
+    `insert into runs (user_id, status, understood) values ($1, 'failed', '{}'::jsonb) returning id`,
+    [userId],
   );
-  return row.id;
-}
-
-export async function assertRunQuota(db: Db, userId: string): Promise<void> {
-  const [row] = await db.query(
+  const [count] = await db.query(
     `select count(*)::int as n from runs where user_id = $1 and created_at > now() - interval '1 hour'`,
     [userId],
   );
-  if (row.n >= 20) throw new AppError('RATE_LIMITED', 'Limit of 20 new diagnoses per hour reached. Try again later.');
+  if (count.n > MAX_RUNS_PER_HOUR) {
+    await releaseRun(db, row.id);
+    throw new AppError('RATE_LIMITED', 'Limit of 20 new diagnoses per hour reached. Try again later.');
+  }
+  return row.id;
+}
+
+export const releaseRun = (db: Db, runId: string) => db.query('delete from runs where id = $1', [runId]);
+
+export async function fillRun(
+  db: Db,
+  runId: string,
+  run: { status: string; inputText: string; hadImage: boolean; understood: Understood },
+): Promise<void> {
+  await db.query(
+    `update runs set status = $2, input_text = $3, had_image = $4, understood = $5::jsonb, updated_at = now() where id = $1`,
+    [runId, run.status, run.inputText, run.hadImage, JSON.stringify(run.understood)],
+  );
 }
 
 export async function listRuns(db: Db, userId: string, page: number) {
   const rows = await db.query(
     `select id, status, understood->>'crop' as crop, understood->>'disease' as disease, created_at
-     from runs where user_id = $1 order by created_at desc, id limit 11 offset $2`,
+     from runs where user_id = $1 and understood ? 'crop' order by created_at desc, id limit 11 offset $2`,
     [userId, (page - 1) * 10],
   );
   const runs: RunSummary[] = rows.slice(0, 10).map((r) => ({
@@ -74,10 +89,12 @@ export async function listRuns(db: Db, userId: string, page: number) {
   return { runs, page, hasMore: rows.length > 10 };
 }
 
+/** Adds a step only while the run is still running (never to a cancelled or completed run). */
 export async function appendStep(db: Db, runId: string, tool: ToolName, reason: string, risk: string): Promise<void> {
   await db.query(
     `insert into run_steps (run_id, idx, tool, reason, risk)
-     select $1::uuid, coalesce(max(idx), -1) + 1, $2::text, $3::text, $4::text from run_steps where run_id = $1`,
+     select r.id, (select coalesce(max(idx), -1) + 1 from run_steps where run_id = r.id), $2::text, $3::text, $4::text
+     from runs r where r.id = $1 and r.status = 'running'`,
     [runId, tool, reason, risk],
   );
 }

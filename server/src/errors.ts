@@ -11,3 +11,6 @@ export class AppError extends Error {
     this.status = STATUS[code];
   }
 }
+
+/** A tool failure whose message is safe to show to the farmer. */
+export class ToolError extends Error {}
