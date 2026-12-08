@@ -1,0 +1,42 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Bricolage Grotesque", "Noto Sans Telugu", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", "Noto Sans Telugu", ui-monospace, monospace;
+  --color-paddy: #123524;
+  --color-leaf: #1f6b43;
+  --color-turmeric: #f2b705;
+  --color-chilli: #b3261e;
+  --color-paper: #f4f1e6;
+  --color-ink: #1c2419;
+  --color-soil: #5c5a4a;
+}
+
+body {
+  background-color: var(--color-paper);
+  color: var(--color-ink);
+  /* faint furrow lines, like a ploughed field */
+  background-image: repeating-linear-gradient(115deg, transparent 0 22px, rgb(18 53 36 / 0.035) 22px 23px);
+}
+[lang="te"] { font-family: "Noto Sans Telugu", sans-serif; line-height: 1.85; }
+
+@layer components {
+  .card { @apply rounded-2xl border border-paddy/15 bg-white p-4 shadow-[0_2px_0_rgb(18_53_36/0.08)] sm:p-5; }
+  /* btn is declared below as a utility so other classes can @apply it */
+  .btn-primary { @apply btn bg-paddy text-white hover:bg-leaf; }
+  .btn-accent { @apply btn bg-turmeric text-paddy hover:brightness-95; }
+  .btn-ghost { @apply btn border border-paddy/30 bg-white text-paddy hover:bg-paddy/5; }
+  .btn-danger { @apply btn border-2 border-chilli bg-white text-chilli hover:bg-chilli/5; }
+  .field { @apply mt-1 block w-full rounded-xl border border-paddy/30 bg-white px-3 py-2.5 text-base text-ink disabled:bg-paper disabled:text-soil; }
+  .label { @apply block text-sm font-semibold text-paddy; }
+  .h2 { @apply text-lg font-bold tracking-tight text-paddy; }
+}
+
+:focus-visible { outline: 3px solid #1d6fd1; outline-offset: 2px; }
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+.rise { animation: rise 0.3s ease-out both; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+@utility btn {
+  @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl px-4 py-2 font-semibold transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50;
+}
