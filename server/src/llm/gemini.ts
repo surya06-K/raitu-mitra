@@ -15,11 +15,17 @@ async function generate<T>(schema: z.ZodType<T>, parts: Part[]): Promise<T> {
   client ??= new GoogleGenAI({ apiKey });
   const { $schema: _ignored, ...jsonSchema } = z.toJSONSchema(schema) as Record<string, unknown>;
 
+  // The second attempt uses a different model, so one overloaded model does not stop the demo.
+  const models = [
+    process.env.GEMINI_MODEL || 'gemini-3.5-flash',
+    process.env.GEMINI_FALLBACK_MODEL || 'gemini-flash-lite-latest',
+  ];
   let lastError: unknown;
-  for (let attempt = 1; attempt <= 2; attempt++) {
+  for (const [i, model] of models.entries()) {
+    const attempt = i + 1;
     try {
       const res = await client.models.generateContent({
-        model: process.env.GEMINI_MODEL || 'gemini-3.8-flash',
+        model,
         contents: [{ role: 'user', parts }],
         config: {
           systemInstruction: SYSTEM,
@@ -31,7 +37,7 @@ async function generate<T>(schema: z.ZodType<T>, parts: Part[]): Promise<T> {
       return schema.parse(JSON.parse(res.text ?? ''));
     } catch (e) {
       lastError = e;
-      console.warn(`gemini attempt ${attempt} failed:`, e instanceof Error ? e.message.slice(0, 200) : 'unknown');
+      console.warn(`gemini attempt ${attempt} (${model}) failed:`, e instanceof Error ? e.message.slice(0, 200) : 'unknown');
       // A bad request or key will not fix itself; do not pay or wait twice.
       const status = (e as { status?: number }).status;
       if (status && status >= 400 && status < 500 && status !== 408 && status !== 429) break;
