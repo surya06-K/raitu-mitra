@@ -1,50 +1,42 @@
-# Demo script (about 4:20)
+# Demo script (about 4:30)
 
-Button and field names below are TODO(verify): check them against the built UI and rehearse once.
+Record on the live site: https://raitu-mitra-theta.vercel.app
 
 ## Before recording
-- Record against a local setup, because the weather failure needs a server restart. Show the deployed link at the end.
-- Start the server with `SIMULATE_WEATHER_FAIL=1` (for example `SIMULATE_WEATHER_FAIL=1 npm run dev`, TODO(verify) script name). Start the client.
-- Register a demo account (use a made-up phone number) and stay logged in.
-- Have a clear chilli or paddy diseased-leaf photo ready (one you may use).
-- Use Chrome and allow the microphone.
-- Keep a second terminal ready for the restart.
+1. In Render > `raitu-mitra-api` > Environment, add `SIMULATE_WEATHER_FAIL` = `1`, save and wait for **Live**.
+2. Open the app a minute early (the free server sleeps), register a demo account with a made-up phone number, and allow the microphone.
+3. Save a diseased chilli leaf photo. If it is from the internet, say it is a sample image.
+4. Rehearse once. Free Gemini limits are small, so do not rehearse repeatedly just before recording.
 
-## Part A: server with weather failure on
+## Part A: weather failure on
 
 | Time | Click / do | Say |
 |---|---|---|
-| 0:00 | Show the New Diagnosis screen | "Raitu Mitra helps farmers in AP and Telangana. Showing a sick leaf is easier than describing it, especially when help is in English." |
-| 0:20 | **Choose photo**, select the leaf. Click the **mic**, say "ఆకులపై మచ్చలు ఉన్నాయి" ("there are spots on the leaves"). Pick **District**, enter **Acres** 1. Click **Diagnose** | "A photo, a Telugu voice note, district and farm size." |
-| 0:45 | Point at the **Understood** panel. Change **Acres** to 2, click **Confirm** | "This is what the agent understood, with confidence and severity. I can correct anything before it acts." |
-| 1:05 | Click **Make plan**. Point at tools, reasons, risk | "It plans using a fixed set of tools. I can untick a step." |
-| 1:20 | Click **Run**. Open the trace entry for `lookup_treatment` | "One step at a time. Every call shows its input, output and time." |
-| 1:40 | Point at `get_spray_window`: retry, error, replan entries | "I switched weather off on purpose. It retries once, falls back to 'weather unavailable', and replans the rest." |
-| 2:05 | Show the dosage output and report | "It still calculates quantity and cost, and the report in Telugu and English says the weather could not be checked. Doses here are sample data." |
+| 0:00 | Show **New diagnosis** | "Raitu Mitra helps farmers in Andhra Pradesh and Telangana. Showing a sick leaf is easier than describing it in English." |
+| 0:20 | **Choose from gallery**, pick the leaf. Tap **తెలుగులో చెప్పండి (Speak)**, say "మిరప ఆకులు ముడుచుకుపోతున్నాయి, చిన్న పురుగులు ఉన్నాయి", tap to stop. Choose **District**, **Acres** 1. **Diagnose my crop** | "A photo and a Telugu voice note. The words I spoke are written out so I can check them." |
+| 0:50 | Point at **What I understood**. Change **Acres** to 2, **Save corrections** | "Crop, disease, symptoms, confidence and severity. I can correct anything before it acts." |
+| 1:10 | **Create plan**. Point at the steps and reasons | "A plan from a fixed set of tools. I can leave a step out." |
+| 1:25 | **Run plan**. Open a trace entry's input and output | "One step at a time. Every call shows its input, output and time." |
+| 1:45 | Point at the retry, error and replan entries | "I switched weather off on purpose. It retries once, falls back, and replans." |
+| 2:05 | If the approval card appears, press **Approve and send**. Show the report | "Quantity, cost and next steps in Telugu and English. Doses here are sample data." |
 
-## Cut: restart the server without the flag
-Stop the server, run `npm run dev` with `SIMULATE_WEATHER_FAIL` unset (also remove it from `.env`). Refresh the browser.
+**Pause recording.** In Render remove `SIMULATE_WEATHER_FAIL`, save and wait for **Live**.
 
-## Part B: text fallback and approval
-
-| Time | Click / do | Say |
-|---|---|---|
-| 2:20 | **New Diagnosis**. No photo. Type "My chilli plants have a problem I don't recognise". Pick district, acres 1, click **Diagnose** | "If the camera or voice fails, typing works." |
-| 2:35 | Read the clarifying question if shown. In **Understood**, set crop `chilli`, disease `unknown`, click **Confirm** | "When unsure, it asks instead of guessing." |
-| 2:50 | **Make plan**, **Run** | "There is no verified treatment, so it must involve an officer." |
-| 3:05 | Run pauses on the **approval card** | "This shares my phone number and diagnosis, so the server will not run it without my approval." |
-| 3:20 | Click **Approve**. Show `notify_agri_officer` output with `status: sent` | "Approved: one escalation is recorded. In this demo it is a database record, not a message." |
-| 3:35 | Show the report and the spray window | "What was done, and what I still need to do. Weather works now." |
-| 3:45 | **History**, open the run, click **Rerun**, then **Make plan**, **Run**, and on the card click **Reject** | "Past runs can be rerun. If I reject, nothing is sent and the report says so." |
-
-## Close
+## Part B: uncertainty, approval, Ask
 
 | Time | Click / do | Say |
 |---|---|---|
-| 4:05 | Show the README diagram, then the deployed link (https://raitu-mitra-theta.vercel.app) | "Gemini understands, plans and reports. The server controls tools, risk and approval. Next step: verified agronomy data with local universities." |
+| 2:20 | **New**. No photo. Type "My chilli plants have a problem I do not recognise". **Diagnose my crop** | "If the camera or mic fails, typing works." |
+| 2:35 | Read the question if shown. Set **Crop** Chilli, **Disease** Unknown, press **Confirm details** (or **Save corrections**) | "When unsure, it asks instead of guessing." |
+| 2:50 | **Create plan**, **Run plan** | "With no verified treatment, it involves an officer." |
+| 3:05 | Approval card appears | "This would share my name, phone and diagnosis. The server will not do it without my approval." |
+| 3:15 | **Reject** | "I reject, so nothing is sent, and the report says so." |
+| 3:30 | **History**, **Rerun**, **Create plan**, **Run plan**, **Approve and send** | "Past runs can be rerun. Approved: one escalation is recorded. In this demo it is a database record, not a message." |
+| 3:50 | **Ask**. Tap **మాట్లాడండి (Speak)**, say "వరిలో యూరియా ఎప్పుడు వేయాలి?", tap to send | "Any farming question, answered in the same language. It deliberately gives no doses." |
+| 4:15 | Show the README diagram | "Gemini hears, sees and writes. The server controls tools, risk and approval." |
 
 ## If something goes wrong
-- Voice does not transcribe: type the note.
-- Photo is misread: correct it in the Understood panel and say that is why the panel exists.
-- No approval card: confirm the disease is `unknown`.
-- Weather does not fail: check the flag and restart the server.
+- Voice fails: type the note.
+- Photo is misread: correct it in **What I understood**; that is why the panel exists.
+- "AI service is unavailable": wait a minute and retry; check Render logs for a quota (429) message.
+- No weather retry: check the flag and that Render redeployed.
