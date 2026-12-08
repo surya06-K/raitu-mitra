@@ -95,15 +95,15 @@ Needs Node.js 20.20 or later (deploys on 22.x), a Supabase project and a Gemini 
 
 Never put a secret in a `VITE_` variable; it ships to the browser.
 
-## Deploy (two Vercel projects + Supabase)
+## Deploy (Vercel web app, Render server, Supabase)
 1. **Supabase:** create a project and apply both SQL files. Use a connection string suited to serverless (the transaction pooler).
-2. **Server project:** import the repo in Vercel with Root Directory `server`. Set the server variables above. Leave `SIMULATE_WEATHER_FAIL` unset. `src/index.ts` is the entry point; no `vercel.json` is needed.
-3. **Client project:** import the same repo with Root Directory `client`. Set the API URL variable to the server's URL.
+2. **Server (Render):** New > Blueprint on this repo (`render.yaml`), then enter `DATABASE_URL` and `GEMINI_API_KEY`.
+3. **Web app (Vercel):** import the repo with Root Directory `client`. Set the API URL variable to the server's URL.
 4. Allow the client's URL in the server's CORS setting, then redeploy the server.
 5. Check `/health`, then run one photo case and one text case on the live site.
 
-- Live app: TODO(verify)
-- API: TODO(verify)
+- Live app: https://raitu-mitra-theta.vercel.app
+- API: https://raitu-mitra-api.onrender.com
 - Demo video: TODO(verify)
 
 ## Safety notes

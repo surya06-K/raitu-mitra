@@ -41,7 +41,7 @@ Stop the server, run `npm run dev` with `SIMULATE_WEATHER_FAIL` unset (also remo
 
 | Time | Click / do | Say |
 |---|---|---|
-| 4:05 | Show the README diagram, then the deployed link (TODO(verify)) | "Gemini understands, plans and reports. The server controls tools, risk and approval. Next step: verified agronomy data with local universities." |
+| 4:05 | Show the README diagram, then the deployed link (https://raitu-mitra-theta.vercel.app) | "Gemini understands, plans and reports. The server controls tools, risk and approval. Next step: verified agronomy data with local universities." |
 
 ## If something goes wrong
 - Voice does not transcribe: type the note.

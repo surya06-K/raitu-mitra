@@ -72,6 +72,6 @@ The aim is to shorten the path from noticing a problem to a safe next step. No i
 - A photo diagnosis can be wrong. This is guidance, not a replacement for an expert.
 
 ## Links
-- GitHub: TODO(verify)
-- Live app: TODO(verify)
+- GitHub: https://github.com/surya06-K/raitu-mitra
+- Live app: https://raitu-mitra-theta.vercel.app
 - Demo video: TODO(verify)
