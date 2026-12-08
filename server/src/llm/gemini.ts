@@ -15,10 +15,11 @@ export async function generate<T>(schema: z.ZodType<T>, parts: Part[]): Promise<
   client ??= new GoogleGenAI({ apiKey });
   const { $schema: _ignored, ...jsonSchema } = z.toJSONSchema(schema) as Record<string, unknown>;
 
-  // The second attempt uses a different model, so one overloaded model does not stop the demo.
+  // Each retry uses a different model, so one overloaded model does not stop the demo.
   const models = [
     process.env.GEMINI_MODEL || 'gemini-3.5-flash',
     process.env.GEMINI_FALLBACK_MODEL || 'gemini-flash-lite-latest',
+    'gemini-3-flash-preview',
   ];
   let lastError: unknown;
   for (const [i, model] of models.entries()) {
