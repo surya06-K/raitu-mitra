@@ -3,7 +3,7 @@ services:
     name: raitu-mitra-api
     runtime: node
     plan: free
-    region: singapore
+    region: oregon
     rootDir: server
     buildCommand: npm ci --include=dev && npm run build
     startCommand: node dist/index.js
@@ -20,8 +20,8 @@ services:
       - key: JWT_SECRET
         generateValue: true
       - key: GEMINI_MODEL
-        value: gemini-3.5-flash
-      - key: GEMINI_FALLBACK_MODEL
         value: gemini-flash-lite-latest
+      - key: GEMINI_FALLBACK_MODEL
+        value: gemini-3.5-flash
       - key: CLIENT_ORIGIN
         value: https://raitu-mitra-theta.vercel.app
