@@ -61,22 +61,22 @@ If the model fails while writing the final report, a template report is built fr
 React, Vite, React Router, Tailwind CSS (client). Node, Express, TypeScript, JWT, bcrypt, Zod (server). Gemini via `@google/genai`. Supabase Postgres. Open-Meteo.
 
 ## Setup and run
-Needs Node.js (TODO(verify): minimum version), a Supabase project and a Gemini API key.
+Needs Node.js 20.20 or later (deploys on 22.x), a Supabase project and a Gemini API key.
 
-1. **Database:** run `server/db/001_init.sql`, then `server/db/002_seed.sql`, in the Supabase SQL editor.
+1. **Database:** set `DATABASE_URL` in `server/.env`, then run `npm run db:migrate` in `server/`.
 2. **Server** (http://localhost:4000):
    ```bash
    cd server
    npm install
-   cp .env.example .env   # TODO(verify): file exists
-   npm run dev            # TODO(verify): script name
+   cp .env.example .env
+   npm run dev
    ```
 3. **Client** (http://localhost:5173):
    ```bash
    cd client
    npm install
-   cp .env.example .env   # TODO(verify): file exists
-   npm run dev            # TODO(verify): script name
+   cp .env.example .env
+   npm run dev
    ```
 4. Check http://localhost:4000/health returns `{ "ok": true }`.
 
@@ -85,18 +85,19 @@ Needs Node.js (TODO(verify): minimum version), a Supabase project and a Gemini A
 | Variable | Where | Purpose |
 |---|---|---|
 | `GEMINI_API_KEY` | server | Gemini access |
-| `DATABASE_URL` TODO(verify) | server | Supabase Postgres connection string |
-| `JWT_SECRET` TODO(verify) | server | Signs login tokens |
-| `GEMINI_MODEL` TODO(verify) | server | Model ID, if configurable |
-| `CORS_ORIGIN` TODO(verify) | server | Allowed client origin |
+| `DATABASE_URL` | server | Supabase Postgres connection string |
+| `JWT_SECRET` | server | Signs login tokens |
+| `GEMINI_MODEL` | server | Primary model (default `gemini-3.5-flash`) |
+| `CLIENT_ORIGIN` | server | Allowed client origin |
+| `GEMINI_FALLBACK_MODEL` | server | Used if the primary model fails (default `gemini-flash-lite-latest`) |
 | `SIMULATE_WEATHER_FAIL` | server | Set to `1` to force the weather tool to fail (demo only); restart after changing |
-| `VITE_API_URL` TODO(verify) | client | Server base URL |
+| `VITE_API_URL` | client | Server base URL |
 
 Never put a secret in a `VITE_` variable; it ships to the browser.
 
 ## Deploy (two Vercel projects + Supabase)
-1. **Supabase:** create a project and apply both SQL files. Use a connection string suited to serverless (the transaction pooler). TODO(verify): the server's database client works with it.
-2. **Server project:** import the repo in Vercel with Root Directory `server`. Set the server variables above. Leave `SIMULATE_WEATHER_FAIL` unset. TODO(verify): whether a `vercel.json` or specific entry file is needed.
+1. **Supabase:** create a project and apply both SQL files. Use a connection string suited to serverless (the transaction pooler).
+2. **Server project:** import the repo in Vercel with Root Directory `server`. Set the server variables above. Leave `SIMULATE_WEATHER_FAIL` unset. `src/index.ts` is the entry point; no `vercel.json` is needed.
 3. **Client project:** import the same repo with Root Directory `client`. Set the API URL variable to the server's URL.
 4. Allow the client's URL in the server's CORS setting, then redeploy the server.
 5. Check `/health`, then run one photo case and one text case on the live site.
