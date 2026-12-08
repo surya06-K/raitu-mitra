@@ -1,7 +1,6 @@
 // Express app factory (kept apart from index.ts so tests never listen on a port).
 import cors from 'cors';
 import express, { type ErrorRequestHandler } from 'express';
-import helmet from 'helmet';
 import { z } from 'zod';
 import { clientOrigins } from './config.js';
 import { AppError } from './errors.js';
@@ -27,7 +26,17 @@ const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
 export function createApp() {
   const app = express();
   app.set('trust proxy', 1);
-  app.use(helmet());
+  app.disable('x-powered-by');
+  // Security headers for a JSON-only API.
+  app.use((_req, res, next) => {
+    res.set({
+      'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'",
+      'Referrer-Policy': 'no-referrer',
+      'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
+      'X-Content-Type-Options': 'nosniff',
+    });
+    next();
+  });
   app.use(cors({ origin: clientOrigins() }));
   app.use(
     express.json({
