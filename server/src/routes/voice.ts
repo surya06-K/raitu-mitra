@@ -6,17 +6,18 @@ import { isProd, useMockLlm } from '../config.js';
 import { AppError } from '../errors.js';
 import { generate } from '../llm/gemini.js';
 
-const audio = z
-  .string()
-  .regex(/^data:audio\/(webm|ogg|mp4|wav|mpeg|aac)(;codecs=[\w.,-]+)?;base64,[A-Za-z0-9+/=]+$/, 'Unsupported audio');
+const AUDIO_URL = /^data:(?:audio|video)\/(webm|ogg|mp4|x-m4a|m4a|wav|x-wav|mpeg|aac)(?:;[^,;]*)*;base64,([A-Za-z0-9+/=]+)$/;
+const audio = z.string().regex(AUDIO_URL, 'Unsupported audio');
 const transcribeBody = z.object({ audio });
 const askBody = z
   .object({ text: z.string().trim().max(1000).optional(), audio: audio.optional() })
   .refine((b) => b.text || b.audio, 'Ask a question by voice or text');
 
-const audioPart = (url: string) => ({
-  inlineData: { mimeType: url.slice(5, url.indexOf(';')), data: url.slice(url.indexOf(',') + 1) },
-});
+const audioPart = (url: string) => {
+  const [, type, data] = AUDIO_URL.exec(url)!;
+  const subtype = type.endsWith('m4a') ? 'mp4' : type.replace('x-', '');
+  return { inlineData: { mimeType: `audio/${subtype}`, data } };
+};
 const mock = () => useMockLlm() && !isProd();
 const unavailable = () => new AppError('AI_UNAVAILABLE', 'The AI service is unavailable right now. Please try again.');
 

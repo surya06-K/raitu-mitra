@@ -39,7 +39,12 @@ export function useRecorder(onClip: (dataUrl: string) => void) {
       setListening(false)
       const reader = new FileReader()
       reader.onload = () => onClip(reader.result as string)
-      reader.readAsDataURL(new Blob(chunks, { type: recorder.mimeType }))
+      // Browsers label clips differently (parameters, video/mp4, or nothing), so send a plain audio type.
+      const raw = (recorder.mimeType || chunks[0]?.type || '').split(';')[0].trim().toLowerCase()
+      const type = raw.replace(/^video\//, 'audio/') || 'audio/mp4'
+      const clip = new Blob(chunks, { type })
+      if (!clip.size) { setError('Nothing was recorded. Try again, or type.'); return }
+      reader.readAsDataURL(clip)
     }
     ref.current = recorder
     recorder.start()
