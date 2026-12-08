@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router'
 import { api, errorText } from '../lib/api'
 import { useOptions, useSession } from '../lib/hooks'
 import { compressImage } from '../lib/image'
-import { useDictation } from '../lib/speech'
+import { useRecorder } from '../lib/speech'
 import type { Run } from '../lib/types'
 import { Empty, ErrorNote, SampleNotice, Spinner } from '../components/ui'
 
@@ -18,7 +18,20 @@ export function NewRunPage() {
   const [acres, setAcres] = useState('1')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const mic = useDictation((t) => setNote((n) => (n ? `${n} ${t}` : t)))
+  const [writing, setWriting] = useState(false)
+  const mic = useRecorder(async (audio) => {
+    setWriting(true)
+    setError(null)
+    try {
+      const { text } = await api<{ text: string }>('/voice/transcribe', 'POST', { audio })
+      if (text) setNote((n) => (n ? `${n} ${text}` : text).slice(0, 2000))
+      else setError('We did not hear anything. Try again, or type.')
+    } catch (err) {
+      setError(errorText(err))
+    } finally {
+      setWriting(false)
+    }
+  })
 
   async function pick(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
@@ -81,11 +94,11 @@ export function NewRunPage() {
           <textarea id="note" lang="te" className="field" rows={5} maxLength={2000} value={note} onChange={(e) => setNote(e.target.value)}
             placeholder="ఉదా: మిర్చి ఆకులు ముడుచుకుపోతున్నాయి…" />
           {mic.supported ? (
-            <button type="button" className={`w-full ${mic.listening ? 'btn bg-chilli text-white' : 'btn-primary'}`} aria-pressed={mic.listening} onClick={mic.toggle} disabled={busy}>
-              {mic.listening ? '● Listening… tap to stop' : '🎤 తెలుగులో చెప్పండి (Speak)'}
+            <button type="button" className={`w-full ${mic.listening ? 'btn bg-chilli text-white' : 'btn-primary'}`} aria-pressed={mic.listening} onClick={mic.toggle} disabled={busy || writing}>
+              {mic.listening ? '● Listening… tap to stop' : writing ? 'Writing what you said…' : '🎤 తెలుగులో చెప్పండి (Speak)'}
             </button>
           ) : (
-            <p className="text-sm text-soil">🎤 Voice typing is not supported in this browser. Please type, or use Chrome.</p>
+            <p className="text-sm text-soil">🎤 Recording is not supported in this browser. Please type.</p>
           )}
           {mic.error && <p role="alert" className="text-sm font-semibold text-chilli">{mic.error}</p>}
           <div className="grid grid-cols-[2fr_1fr] gap-3">
@@ -104,7 +117,7 @@ export function NewRunPage() {
 
         <div className="space-y-3 md:col-span-2">
           {error && <ErrorNote message={error} />}
-          <button className="btn-accent w-full text-lg" disabled={busy || preparing || !districts.length}>
+          <button className="btn-accent w-full text-lg" disabled={busy || preparing || writing || mic.listening || !districts.length}>
             {busy ? <Spinner label="The agent is looking at your crop…" /> : 'Diagnose my crop →'}
           </button>
           <SampleNotice />

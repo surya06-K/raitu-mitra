@@ -1,6 +1,7 @@
 import { BrowserRouter, Link, NavLink, Route, Routes } from 'react-router'
 import { setSession } from './lib/api'
 import { useSession } from './lib/hooks'
+import { AskPage } from './pages/Ask'
 import { AuthPage } from './pages/Auth'
 import { HistoryPage } from './pages/History'
 import { NewRunPage } from './pages/NewRun'
@@ -26,6 +27,7 @@ export function App() {
           </Link>
           <nav aria-label="Main" className="flex items-center gap-1">
             <NavLink to="/" end className={nav}>New</NavLink>
+            <NavLink to="/ask" className={nav}>Ask</NavLink>
             <NavLink to="/history" className={nav}>History</NavLink>
             <button type="button" className="cursor-pointer rounded-lg px-3 py-2 text-sm font-semibold text-emerald-200 hover:bg-white/10" onClick={() => setSession(null)}>
               Log out
@@ -37,6 +39,7 @@ export function App() {
         <Routes>
           <Route path="/" element={<NewRunPage />} />
           <Route path="/runs/:id" element={<RunPage />} />
+          <Route path="/ask" element={<AskPage />} />
           <Route path="/history" element={<HistoryPage />} />
           <Route path="*" element={<Empty title="Page not found"><Link to="/" className="underline">Go home</Link></Empty>} />
         </Routes>

@@ -43,6 +43,10 @@ flowchart TD
 - **Trace:** understanding, plan, tool calls, observations, retries, replans, approvals, errors and the report are stored in `trace_events`.
 - **API contract:** [shared/contract.md](shared/contract.md).
 
+## Voice
+- The mic records audio and Gemini transcribes it (`/voice/transcribe`), so it does not depend on the browser's speech service.
+- **Ask** page: a farming question by voice or text, answered in the same language (`/voice/ask`). It gives no doses.
+
 ## Tools
 Inputs and outputs are Zod-validated.
 

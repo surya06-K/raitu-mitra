@@ -6,6 +6,7 @@ import { clientOrigins } from './config.js';
 import { AppError } from './errors.js';
 import { publicRouter } from './routes/public.js';
 import { runsRouter } from './routes/runs.js';
+import { voiceRouter } from './routes/voice.js';
 import { clip } from './types.js';
 
 const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
@@ -46,6 +47,7 @@ export function createApp() {
   );
   app.use(publicRouter());
   app.use('/runs', runsRouter());
+  app.use('/voice', voiceRouter());
   app.use(() => {
     throw new AppError('NOT_FOUND', 'Not found');
   });

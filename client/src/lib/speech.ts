@@ -1,73 +1,69 @@
 import { useEffect, useRef, useState } from 'react'
 
-type Recognition = {
-  lang: string; continuous: boolean; interimResults: boolean
-  onresult: ((e: { resultIndex: number; results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void) | null
-  onerror: ((e: { error: string }) => void) | null
-  onend: (() => void) | null
-  start(): void; stop(): void; abort(): void
-}
-type SpeechWindow = { SpeechRecognition?: new () => Recognition; webkitSpeechRecognition?: new () => Recognition }
+const MAX_MS = 45_000
 
-const ERRORS: Record<string, string> = {
-  'not-allowed': 'Microphone permission is blocked. Allow it in browser settings, or type your note.',
-  'no-speech': 'We did not hear anything. Tap the mic and try again, or type.',
-  'audio-capture': 'No microphone found. Please type your note.',
-  network: 'Voice typing needs internet and is not responding. Please type your note.',
-  'language-not-supported': 'Telugu voice typing is not available in this browser. Please type your note.',
-}
-
-export function useDictation(onText: (text: string) => void) {
-  const w = window as unknown as SpeechWindow
-  const Ctor = w.SpeechRecognition ?? w.webkitSpeechRecognition
-  const ref = useRef<Recognition | null>(null)
+/** Records the mic and returns the clip as a data URL. Works without the browser's speech service. */
+export function useRecorder(onClip: (dataUrl: string) => void) {
+  const supported = 'MediaRecorder' in window && Boolean(navigator.mediaDevices?.getUserMedia)
+  const ref = useRef<MediaRecorder | null>(null)
+  const alive = useRef(true)
   const [listening, setListening] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  useEffect(() => () => ref.current?.abort(), [])
+  useEffect(() => {
+    alive.current = true
+    return () => {
+      alive.current = false
+      if (ref.current?.state === 'recording') ref.current.stop()
+    }
+  }, [])
 
-  function toggle() {
+  async function toggle() {
     if (listening) { ref.current?.stop(); return }
-    if (!Ctor) return
-    const r = new Ctor()
-    r.lang = 'te-IN'
-    r.continuous = true
-    r.interimResults = false
-    r.onresult = (e) => {
-      for (let i = e.resultIndex; i < e.results.length; i++) {
-        if (e.results[i].isFinal) onText(e.results[i][0].transcript.trim())
-      }
-    }
-    r.onerror = (e) => { if (e.error !== 'aborted') setError(ERRORS[e.error] ?? 'Voice typing failed. Please type your note.') }
-    r.onend = () => setListening(false)
-    ref.current = r
     setError(null)
+    let stream: MediaStream
     try {
-      r.start()
-      setListening(true)
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true })
     } catch {
-      setError('Voice typing could not start. Please type your note.')
+      setError('Microphone is blocked or missing. Allow it in browser settings, or type instead.')
+      return
     }
+    const recorder = new MediaRecorder(stream, { audioBitsPerSecond: 32_000 })
+    const chunks: Blob[] = []
+    const timer = setTimeout(() => recorder.state === 'recording' && recorder.stop(), MAX_MS)
+    recorder.ondataavailable = (e) => { chunks.push(e.data) }
+    recorder.onstop = () => {
+      clearTimeout(timer)
+      stream.getTracks().forEach((t) => t.stop())
+      if (!alive.current) return
+      setListening(false)
+      const reader = new FileReader()
+      reader.onload = () => onClip(reader.result as string)
+      reader.readAsDataURL(new Blob(chunks, { type: recorder.mimeType }))
+    }
+    ref.current = recorder
+    recorder.start()
+    setListening(true)
   }
-  return { supported: Boolean(Ctor), listening, error, toggle }
+  return { supported, listening, error, toggle }
 }
 
 /** Telugu text-to-speech, if the device has a te-IN voice. */
-export function useTeluguVoice() {
+export function useTeluguVoice(lang = 'te') {
   const synth = 'speechSynthesis' in window ? window.speechSynthesis : null
   const [voice, setVoice] = useState<SpeechSynthesisVoice | null>(null)
   const [speaking, setSpeaking] = useState(false)
 
   useEffect(() => {
     if (!synth) return
-    const pick = () => setVoice(synth.getVoices().find((v) => v.lang.toLowerCase().startsWith('te')) ?? null)
+    const pick = () => setVoice(synth.getVoices().find((v) => v.lang.toLowerCase().startsWith(lang)) ?? null)
     pick()
     synth.addEventListener('voiceschanged', pick)
     return () => {
       synth.removeEventListener('voiceschanged', pick)
       synth.cancel()
     }
-  }, [synth])
+  }, [synth, lang])
 
   function toggle(text: string) {
     if (!synth || !voice) return
